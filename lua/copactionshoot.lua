@@ -29,7 +29,7 @@ end
 
 
 -- Set some values needed for fixed focus and aim delay
-Hooks:PostHook(CopActionShoot, "on_attention", "sh_on_attention", function (self)
+Hooks:PostHook(CopActionShoot, "on_attention", "sh_on_attention", function(self)
 	-- Stop autofiring on target change
 	if not self._w_usage_tweak or not self._w_usage_tweak.no_autofire_stop then
 		self:_stop_firing()
@@ -241,7 +241,14 @@ function CopActionShoot:_get_unit_shoot_pos(t, pos, dis, w_tweak, falloff, i_ran
 		hit_chance = 0
 	end
 
-	local hit = math_random() < hit_chance
+	local smoke_spread = 0
+	if self._ext_movement.in_smoke then
+		local in_smoke, variant, smoke_tweak = self._ext_movement:in_smoke()
+		if in_smoke and math_random() > smoke_tweak.accuracy_roll_chance then
+			smoke_spread = math_random(smoke_tweak.accuracy_fail_spread[1], smoke_tweak.accuracy_fail_spread[2])
+			hit_chance = 0
+		end
+	end
 
 	mvec3_set(temp_vec1, pos)
 	mvec3_sub(temp_vec1, self._shoot_from_pos)
@@ -252,7 +259,12 @@ function CopActionShoot:_get_unit_shoot_pos(t, pos, dis, w_tweak, falloff, i_ran
 
 	local miss_min_dis = shooting_player and 31 or 150
 	local hit_max_dis = shooting_player and 25 or 7
-	local error_vec_len = hit and hit_max_dis * math_random() or miss_min_dis + 100 * (1 - hit_chance) * (2 - focus_prog) * math_random()
+	local error_vec_len
+	if math_random() < hit_chance then
+		error_vec_len = hit_max_dis * math_random()
+	else
+		error_vec_len = miss_min_dis + 100 * (1 - hit_chance) * (2 - focus_prog) * math_random() + smoke_spread
+	end
 
 	mvec3_set_l(temp_vec2, error_vec_len)
 	mvec3_add(temp_vec2, pos)
