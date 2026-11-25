@@ -58,3 +58,33 @@ Hooks:PreHook(CopActionWalk, "init", "sh_init", function(self, action_desc, comm
 		table.insert(action_desc.nav_path, 1, mvector3.copy(pos))
 	end
 end)
+
+
+-- Fix enemies not facing their targets during walking if they are using the last known position
+Hooks:OverrideFunction(CopActionWalk, "on_attention", function(self, attention)
+	self._attention_pos = false
+
+	if not attention then
+		return
+	end
+
+	self._attention = attention
+
+	if attention.handler then
+		if attention.reaction >= AIAttentionObject.REACT_SURPRISED then
+			self._attention_pos = attention.handler:get_attention_m_pos()
+		end
+		return
+	end
+
+	local stance = self._common_data.stance.name
+	if stance == "ntl" then
+		return
+	end
+
+	if attention.unit then
+		self._attention_pos = attention.unit:movement():m_pos()
+	elseif stance == "cbt" and attention.pos then
+		self._attention_pos = attention.pos
+	end
+end)
