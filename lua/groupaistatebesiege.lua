@@ -23,8 +23,6 @@ function GroupAIStateBesiege:_begin_assault_task(...)
 		local hesitation_delay = self:_get_difficulty_dependent_value(self._tweak_data.assault.hostage_hesitation_delay)
 		local hostage_multiplier = math.clamp(self._hostage_headcount, 1, 4)
 		assault_task.phase_end_t = self._t + anticipation_duration + hesitation_delay * hostage_multiplier
-		assault_task.is_hesitating = true
-		assault_task.voice_delay = self._t + (assault_task.phase_end_t - self._t) / 2
 	end
 end
 
@@ -40,70 +38,104 @@ function GroupAIStateBesiege:_begin_reenforce_task(...)
 end
 
 
--- Improve ending condition for assault fade
--- The hardcoded amount of minimum enemies left was way too high and would lead to fade being instantly over after its minimum duration
-local _upd_assault_task_original = GroupAIStateBesiege._upd_assault_task
-function GroupAIStateBesiege:_upd_assault_task(...)
+-- Improve ending conditions for assault fade and wanted enemy number during anticipation
+-- Remove hostage delay voiceline handling cause it was inconsistent and is done through _set_assault_objective_to_group anyway
+-- Remove forced criminal spotted calls on low drama
+Hooks:OverrideFunction(GroupAIStateBesiege, "_upd_assault_task", function(self)
 	local task_data = self._task_data.assault
-
 	if not task_data.active then
 		return
 	end
 
-	if task_data.phase ~= "fade" or self._hunt_mode then
-		return _upd_assault_task_original(self, ...)
-	end
-
 	self:_assign_recon_groups_to_retire()
 
-	local end_assault
-	local do_fade = not managers.skirmish:is_skirmish()
-	local fade_settings = self._tweak_data.assault.fade
-	local enemies_defeated_time = do_fade and fade_settings.enemies_defeated_time or 0
-	local engagement_time = do_fade and fade_settings.engagement_time or 0
-	local drama_time = do_fade and fade_settings.drama_time or 0
-	local min_enemies_left = math.floor(task_data.force * fade_settings.enemies_defeated_percentage)
-	local enemies_defeated = self:_count_police_force("assault") < min_enemies_left or self._t > task_data.phase_end_t + enemies_defeated_time
-	if enemies_defeated then
-		if not task_data.said_retreat then
-			task_data.said_retreat = true
-			self:_police_announce_retreat()
-		elseif task_data.phase_end_t < self._t then
-			local min_enemies_engaged = math.max(math.ceil(task_data.force * fade_settings.engagement_percentage), 3)
-			local engagement_pass = self:_count_criminals_engaged_force(min_enemies_engaged) < min_enemies_engaged
-			local drama_pass = self._drama_data.amount < tweak_data.drama.assault_fade_end
-			end_assault = self._t > task_data.phase_end_t + (not engagement_pass and engagement_time or not drama_pass and drama_time or 0)
+	local force_pool_base = self:_get_difficulty_dependent_value(self._tweak_data.assault.force_pool)
+	local force_pool_mul = self:_get_balancing_multiplier(self._tweak_data.assault.force_pool_balance_mul)
+	local force_pool = force_pool_base * force_pool_mul
+	local task_spawn_allowance = force_pool - (self._hunt_mode and 0 or task_data.force_spawned)
+
+	if task_data.phase == "anticipation" then
+		if task_spawn_allowance <= 0 then
+			task_data.phase = "fade"
+			task_data.phase_end_t = self._t + self._tweak_data.assault.fade_duration
+		elseif self._t > task_data.phase_end_t then
+			self._assault_number = self._assault_number + 1
+
+			managers.mission:call_global_event("start_assault")
+			managers.hud:start_assault(self._assault_number)
+			managers.groupai:dispatch_event("start_assault", self._assault_number)
+			self:_set_rescue_state(false)
+
+			task_data.phase = "build"
+			task_data.phase_end_t = self._t + self._tweak_data.assault.build_duration
+			task_data.is_hesitating = nil
+
+			self:set_assault_mode(true)
+			managers.trade:set_trade_countdown(false)
+		else
+			managers.hud:check_anticipation_voice(task_data.phase_end_t - self._t)
+			managers.hud:check_start_anticipation_music(task_data.phase_end_t - self._t)
 		end
-	end
+	elseif task_data.phase == "build" then
+		if task_spawn_allowance <= 0 then
+			task_data.phase = "fade"
+			task_data.phase_end_t = self._t + self._tweak_data.assault.fade_duration
+		elseif self._t > task_data.phase_end_t then
+			local sustain_min = self:_get_difficulty_dependent_value(self._tweak_data.assault.sustain_duration_min)
+			local sustain_max = self:_get_difficulty_dependent_value(self._tweak_data.assault.sustain_duration_max)
+			local sustain_mul = self:_get_balancing_multiplier(self._tweak_data.assault.sustain_duration_balance_mul)
+			local sustain_duration = math.lerp(sustain_min, sustain_max, math.random()) * sustain_mul
 
-	if task_data.force_end or end_assault then
-		task_data.active = nil
-		task_data.phase = nil
-		task_data.said_retreat = nil
-		task_data.force_end = nil
-		local force_regroup = task_data.force_regroup
-		task_data.force_regroup = nil
+			managers.modifiers:run_func("OnEnterSustainPhase", sustain_duration)
 
-		if self._draw_drama then
-			self._draw_drama.assault_hist[#self._draw_drama.assault_hist][2] = self._t
+			task_data.phase = "sustain"
+			task_data.phase_end_t = self._t + sustain_duration
 		end
-
-		managers.mission:call_global_event("end_assault")
-		self:_begin_regroup_task(force_regroup)
-		return
-	end
-
-	if self._drama_data.amount <= tweak_data.drama.low then
-		for criminal_key, criminal_data in pairs(self._player_criminals) do
-			self:criminal_spotted(criminal_data.unit)
-
-			for _, group in pairs(self._groups) do
-				if group.objective.charge then
-					for _, u_data in pairs(group.units) do
-						u_data.unit:brain():clbk_group_member_attention_identified(nil, criminal_key)
-					end
-				end
+	elseif task_data.phase == "sustain" then
+		task_spawn_allowance = managers.modifiers:modify_value("GroupAIStateBesiege:SustainSpawnAllowance", task_spawn_allowance, force_pool)
+		if task_spawn_allowance <= 0 then
+			task_data.phase = "fade"
+			task_data.phase_end_t = self._t + self._tweak_data.assault.fade_duration
+		elseif self:assault_phase_end_time() < self._t and not self._hunt_mode then
+			task_data.phase = "fade"
+			task_data.phase_end_t = self._t + self._tweak_data.assault.fade_duration
+		end
+	elseif not self._hunt_mode then
+		local end_assault
+		local do_fade = not managers.skirmish:is_skirmish()
+		local fade_settings = self._tweak_data.assault.fade
+		local enemies_defeated_time = do_fade and fade_settings.enemies_defeated_time or 0
+		local engagement_time = do_fade and fade_settings.engagement_time or 0
+		local drama_time = do_fade and fade_settings.drama_time or 0
+		local min_enemies_left = math.floor(task_data.force * fade_settings.enemies_defeated_percentage)
+		local enemies_defeated = self:_count_police_force("assault") < min_enemies_left or self._t > task_data.phase_end_t + enemies_defeated_time
+		if enemies_defeated then
+			if not task_data.said_retreat then
+				task_data.said_retreat = true
+				self:_police_announce_retreat()
+			elseif task_data.phase_end_t < self._t then
+				local min_enemies_engaged = math.max(math.ceil(task_data.force * fade_settings.engagement_percentage), 3)
+				local engagement_pass = self:_count_criminals_engaged_force(min_enemies_engaged) < min_enemies_engaged
+				local drama_pass = self._drama_data.amount < tweak_data.drama.assault_fade_end
+				end_assault = self._t > task_data.phase_end_t + (not engagement_pass and engagement_time or not drama_pass and drama_time or 0)
 			end
+		end
+
+		if task_data.force_end or end_assault then
+			task_data.active = nil
+			task_data.phase = nil
+			task_data.said_retreat = nil
+			task_data.force_end = nil
+			local force_regroup = task_data.force_regroup
+			task_data.force_regroup = nil
+
+			if self._draw_drama then
+				self._draw_drama.assault_hist[#self._draw_drama.assault_hist][2] = self._t
+			end
+
+			managers.mission:call_global_event("end_assault")
+			self:_begin_regroup_task(force_regroup)
+			return
 		end
 	end
 
@@ -111,11 +143,9 @@ function GroupAIStateBesiege:_upd_assault_task(...)
 	if self:is_area_safe_assault(primary_target_area) then
 		local target_pos = primary_target_area.pos
 		local nearest_area, nearest_dis
-
-		for _, criminal_data in pairs(self._player_criminals) do
+		for criminal_key, criminal_data in pairs(self._player_criminals) do
 			if not criminal_data.status then
-				local dis = mvec_dis_sq(target_pos, criminal_data.m_pos)
-
+				local dis = mvector3.distance_sq(target_pos, criminal_data.m_pos)
 				if not nearest_dis or dis < nearest_dis then
 					nearest_dis = dis
 					nearest_area = self:get_area_from_nav_seg_id(criminal_data.tracker:nav_segment())
@@ -129,14 +159,44 @@ function GroupAIStateBesiege:_upd_assault_task(...)
 		end
 	end
 
-	if task_data.use_smoke_timer < self._t then
-		task_data.use_smoke = true
+	local nr_wanted = task_data.force - self:_count_police_force("assault")
+	if task_data.phase == "anticipation" then
+		nr_wanted = math.ceil(nr_wanted * 0.7)
 	end
 
-	self:detonate_queued_smoke_grenades()
+	if nr_wanted > 0 and task_data.phase ~= "fade" then
+		local used_event
+		if task_data.use_spawn_event and task_data.phase ~= "anticipation" then
+			task_data.use_spawn_event = false
+			used_event = self:_try_use_task_spawn_event(self._t, primary_target_area, "assault")
+		end
+
+		if not used_event and not next(self._spawning_groups) then
+			self:_check_spawn_timed_groups(primary_target_area, task_data)
+
+			local spawn_group, spawn_group_type = self:_find_spawn_group_near_area(primary_target_area, self._tweak_data.assault.groups, nil, nil, nil)
+			if spawn_group then
+				self:_spawn_in_group(spawn_group, spawn_group_type, {
+					attitude = "avoid",
+					pose = "crouch",
+					stance = "hos",
+					type = "assault_area",
+					area = spawn_group.area,
+					coarse_path = self:_coarse_path_from_area(spawn_group.area)
+				}, task_data)
+			end
+		end
+	end
+
+	if task_data.phase ~= "anticipation" then
+		if self._t > task_data.use_smoke_timer then
+			task_data.use_smoke = true
+		end
+		self:detonate_queued_smoke_grenades()
+	end
 
 	self:_assign_enemy_groups_to_assault(task_data.phase)
-end
+end)
 
 
 -- Improve reenforce task handling to allow dynamic scaling of dispatch times
