@@ -231,6 +231,11 @@ function CharacterTweakData:_presets(tweak_data, ...)
 		aim_delay_tase = { 0, aim_delay }
 	})
 
+	-- Cloaker preset
+	presets.weapon.sh_spooc = based_on(presets.weapon.sh_base, {
+		range = { close = 300, optimal = 900, far = 1500 }
+	})
+
 	-- Shield preset
 	presets.weapon.sh_shield = based_on(presets.weapon.sh_base, {
 		melee_dmg = melee_dmg_tbl[diff_i] * 0.75,
@@ -536,6 +541,14 @@ function CharacterTweakData:_presets(tweak_data, ...)
 			end
 		end
 		pose.run = deep_clone(pose.walk)
+	end
+
+	local lightning_pose = presets.move_speed.lightning.stand
+	for stance_name, stance in pairs(lightning_pose.walk) do
+		for dir, speed in pairs(stance) do
+			local run_speed = lightning_pose.run[stance_name] and lightning_pose.run[stance_name][dir]
+			stance[dir] = math.lerp(speed, run_speed or speed, 0.4)
+		end
 	end
 
 	-- Tweak suppression presets
@@ -932,8 +945,8 @@ Hooks:PostHook(CharacterTweakData, "init", "sh_init", function(self)
 	-- Tweak cloakers
 	self.spooc.spooc_attack_use_smoke_chance = 0
 	self.shadow_spooc.spooc_attack_use_smoke_chance = 0
-	self.spooc.max_spooc_dis = 2000
-	self.shadow_spooc.max_spooc_dis = 2000
+	self.spooc.max_spooc_dis = 1500
+	self.shadow_spooc.max_spooc_dis = 1500
 
 	-- Reduce invulnerability duration
 	self.marshal_shield_break.tmp_invulnerable_on_tweak_change = 1.5
@@ -966,6 +979,7 @@ CharacterTweakData.access_presets = {
 	security = "sh_strong",
 	shield = "sh_shield",
 	sniper = "sh_sniper",
+	spooc = "sh_spooc",
 	tank = "sh_tank",
 	taser = "sh_taser"
 }
