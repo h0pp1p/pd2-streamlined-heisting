@@ -307,6 +307,8 @@ if not StreamHeist then
 
 			if enabled then
 				asset_loader:LoadAssetGroup(faction)
+			elseif asset_loader.script_loadable_packages[faction .. "_vanilla"] then
+				asset_loader:LoadAssetGroup(faction .. "_vanilla")
 			end
 		end
 

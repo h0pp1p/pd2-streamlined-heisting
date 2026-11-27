@@ -407,6 +407,15 @@
 				<file :name="ene_zeal_swat/ene_zeal_swat_contour.material_config"/>
 				<file :name="ene_zeal_swat/ene_zeal_swat.model"/>
 
+				<!-- add distinct zeal shotgunner -->
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2.cooked_physics"/>
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2.material_config"/>
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2_contour.material_config"/>
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2.model"/>
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2.object"/>
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2.unit"/>
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2_husk.unit"/>
+
 				<!-- make shield use unique model -->
 				<file :name="ene_zeal_swat_shield/ene_zeal_swat_shield.material_config"/>
 				<file :name="ene_zeal_swat_shield/ene_zeal_swat_shield_contour.material_config"/>
@@ -416,25 +425,26 @@
 				<file :name="ene_zeal_swat_heavy/ene_zeal_swat_heavy.material_config"/>
 				<file :name="ene_zeal_swat_heavy/ene_zeal_swat_heavy_contour.material_config"/>
 				<file :name="ene_zeal_swat_heavy/ene_zeal_swat_heavy.model"/>
+
+				<!-- add distinct heavy zeal shotgunner -->
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.cooked_physics"/>
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.material_config"/>
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2_contour.material_config"/>
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.model"/>
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.object"/>
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.unit"/>
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2_husk.unit"/>
 			</group>
 
-			<!-- add zeal shotgunner -->
-			<file :name="ene_zeal_swat_2/ene_zeal_swat_2.cooked_physics"/>
-			<file :name="ene_zeal_swat_2/ene_zeal_swat_2.material_config"/>
-			<file :name="ene_zeal_swat_2/ene_zeal_swat_2_contour.material_config"/>
-			<file :name="ene_zeal_swat_2/ene_zeal_swat_2.model"/>
-			<file :name="ene_zeal_swat_2/ene_zeal_swat_2.object"/>
-			<file :name="ene_zeal_swat_2/ene_zeal_swat_2.unit"/>
-			<file :name="ene_zeal_swat_2/ene_zeal_swat_2_husk.unit"/>
+			<group target="scripted" load_group="zeal_vanilla" path="assets/units/pd2_dlc_gitgud/characters/">
+				<!-- add vanilla zeal shotgunner -->
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2.unit" :path="ene_zeal_swat_2/ene_zeal_swat_2_vanilla.unit"/>
+				<file :name="ene_zeal_swat_2/ene_zeal_swat_2_husk.unit" :path="ene_zeal_swat_2/ene_zeal_swat_2_vanilla_husk.unit"/>
 
-			<!-- add heavy zeal shotgunner -->
-			<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.cooked_physics"/>
-			<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.material_config"/>
-			<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2_contour.material_config"/>
-			<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.model"/>
-			<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.object"/>
-			<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.unit"/>
-			<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2_husk.unit"/>
+				<!-- add vanilla heavy zeal shotgunner -->
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2.unit" :path="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2_vanilla.unit"/>
+				<file :name="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2_husk.unit" :path="ene_zeal_swat_heavy_2/ene_zeal_swat_heavy_2_vanilla_husk.unit"/>
+			</group>
 
 			<!-- add zeal m4 medic -->
 			<file :name="ene_zeal_medic_m4/ene_zeal_medic_m4.cooked_physics"/>
@@ -592,7 +602,7 @@
 			<!-- disable lights on heavies and taser -->
 			<file :name="ene_akan_fbi_heavy_g36/ene_akan_fbi_heavy_g36.object"/>
 			<file :name="ene_akan_cs_tazer_ak47_ass/ene_akan_cs_tazer_ak47_ass.object"/>
-			
+
 			<!-- redirect unit models for consistency -->
 			<file :name="ene_akan_cs_heavy_ak47_ass/ene_akan_cs_heavy_ak47_ass.unit"/>
 			<file :name="ene_akan_cs_heavy_ak47_ass/ene_akan_cs_heavy_ak47_ass_husk.unit"/>
