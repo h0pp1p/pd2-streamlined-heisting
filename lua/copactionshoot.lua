@@ -78,15 +78,13 @@ function CopActionShoot:update(t)
 		local fwd_dot = mvec3_dot(fwd, tar_vec_flat)
 		-- This originally only executed on client side which causes great inconsistencies in enemy turning behaviour
 		-- between host and client. Reworking the turning condition and enabling it for the host too should fix that.
-		if CopActionIdle._can_turn(self) then
-			local spin = tar_vec_flat:to_polar_with_reference(fwd, math.UP).spin
-			if math.abs(spin) > 25 then
-				self._ext_movement:action_request({
-					body_part = 2,
-					type = "turn",
-					angle = spin
-				})
-			end
+		local spin = tar_vec_flat:to_polar_with_reference(fwd, math.UP).spin
+		if math.abs(spin) > 25 and CopActionIdle._can_turn(self) then
+			self._ext_movement:action_request({
+				body_part = 2,
+				type = "turn",
+				angle = spin
+			})
 		end
 		target_vec = self:_upd_ik(target_vec, fwd_dot, t)
 	end

@@ -113,15 +113,13 @@ function CopActionTase:update(t)
 		end
 
 		-- Similar to CopActionShoot, this originally only executed client side, in addition of not checking for existing turn actions
-		if CopActionIdle._can_turn(self) then
-			local spin = target_vec_flat:to_polar_with_reference(fwd, math.UP).spin
-			if math.abs(spin) > 25 then
-				self._ext_movement:action_request({
-					type = "turn",
-					body_part = 2,
-					angle = spin
-				})
-			end
+		local spin = target_vec_flat:to_polar_with_reference(fwd, math.UP).spin
+		if math.abs(spin) > 25 and CopActionIdle._can_turn(self) then
+			self._ext_movement:action_request({
+				type = "turn",
+				body_part = 2,
+				angle = spin
+			})
 		end
 
 		target_vec = nil
