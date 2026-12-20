@@ -140,6 +140,24 @@ MissionManager.mission_script_patch_funcs = {
 			end
 		end)
 		StreamHeist:log("%s hooked as flee point trigger for %u area(s)", element:editor_name(), #data)
+	end,
+
+	suspicion_area = function(self, element, data)
+		Hooks:PostHook(element, "on_executed", "sh_on_executed_detection_" .. element:id(), function()
+			StreamHeist:log("%s executed, setting %d suspicion area(s)", element:editor_name(), #data)
+			for mul, nav_segs in pairs(data) do
+				for _, nav_seg_id in ipairs(nav_segs) do
+					local nav_seg = managers.navigation._nav_segments[nav_seg_id]
+					if not nav_seg then
+						StreamHeist:error("Nav segment %u could not be found", nav_seg_id)
+						return
+					end
+					managers.navigation:set_detection_multiplier(nav_seg.unique_id or nav_seg_id, 1 / mul)
+					managers.navigation:set_suspicion_multiplier(nav_seg.unique_id or nav_seg_id, mul)
+				end
+			end
+		end)
+		StreamHeist:log("%s hooked as suspicion area trigger", element:editor_name())
 	end
 }
 
