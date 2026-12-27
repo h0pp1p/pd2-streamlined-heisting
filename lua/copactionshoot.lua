@@ -249,7 +249,7 @@ function CopActionShoot:_get_unit_shoot_pos(t, pos, dis, w_tweak, falloff, i_ran
 	end
 
 	mvec3_set(temp_vec1, pos)
-	mvec3_sub(temp_vec1, self._shoot_from_pos)
+	mvec3_sub(temp_vec1, self._shoot_from_pos or self._ext_movement:m_head_pos())
 
 	mvec3_cross(temp_vec2, temp_vec1, math.UP)
 	mrot_axis_angle(temp_rot1, temp_vec1, math_random(360))
